@@ -10,13 +10,16 @@ import MovieCard from '../components/MovieCard';
 import PersonalRecommendations from '../components/PersonalRecommendations';
 import InTheatersSection from '../components/InTheatersSection';
 import ComingSoonSection from '../components/ComingSoonSection';
-import { fetchTrending, fetchTopRated, fetchTopRatedThisYear, fetchMoviesByGenre, fetchNowPlaying, fetchUpcoming } from '../services/tmdb';
+import { fetchTrending, fetchTopRated, fetchTopRatedThisYear, fetchMoviesByGenre, fetchNowPlaying, fetchUpcoming, fetchTrendingTV, fetchPopularTV, fetchTopRatedTV, fetchOnTheAirTV, fetchTopIndonesianMovies } from '../services/tmdb';
 import { getFavoriteGenre } from '../utils/genres';
 import { useLanguage } from '../context/LanguageContext';
+import PullToRefresh from '../components/PullToRefresh';
+import HomeSkeleton from '../components/HomeSkeleton';
 
 gsap.registerPlugin(ScrollTrigger);
 
 export default function Home({ ratings, onRateMovie, watchlist, onToggleWatchlist, user }) {
+  const [mediaType, setMediaType] = useState('movie');
   const [trending, setTrending] = useState([]);
   const [topRated, setTopRated] = useState([]);
   const [topYear, setTopYear] = useState([]);
@@ -25,40 +28,74 @@ export default function Home({ ratings, onRateMovie, watchlist, onToggleWatchlis
   const [topThriller, setTopThriller] = useState([]);
   const [topComedy, setTopComedy] = useState([]);
   const [topDrama, setTopDrama] = useState([]);
+  const [topIndo, setTopIndo] = useState([]);
   const [nowPlaying, setNowPlaying] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
   const statsRef = useRef(null);
   const navigate = useNavigate();
   const { t, getTmdbLocale } = useLanguage();
 
-  useEffect(() => {
+  const loadData = async (cancelledRef = { current: false }) => {
+    setTrending([]); // To trigger loader
     const lang = getTmdbLocale();
-    const loadData = async () => {
-      const [t, tr, ty, th, ta, tthr, tcom, tdra, np, up] = await Promise.all([
+    if (mediaType === 'movie') {
+      // Stage 1: Critical above-the-fold requests for fast first paint
+      const [t_data, np, tr] = await Promise.all([
         fetchTrending('week', lang),
-        fetchTopRated(lang),
-        fetchTopRatedThisYear(lang),
-        fetchMoviesByGenre(27, lang).then(d => d.results),
-        fetchMoviesByGenre(28, lang).then(d => d.results),
-        fetchMoviesByGenre(53, lang).then(d => d.results),
-        fetchMoviesByGenre(35, lang).then(d => d.results),
-        fetchMoviesByGenre(18, lang).then(d => d.results),
         fetchNowPlaying(lang),
-        fetchUpcoming(lang)
+        fetchTopRated(lang),
       ]);
-      setTrending(t);
-      setTopRated(tr);
-      setTopYear(ty);
-      setTopHorror(th);
-      setTopAction(ta);
-      setTopThriller(tthr);
-      setTopComedy(tcom);
-      setTopDrama(tdra);
-      setNowPlaying(np);
-      setUpcoming(up);
+      if (cancelledRef.current) return;
+      setTrending(t_data || []);
+      setNowPlaying(np || []);
+      setTopRated(tr || []);
+
+      // Stage 2: Deferred secondary rows loaded in background
+      setTimeout(async () => {
+        try {
+          const [up, ty, tind, ta, th, tthr, tcom, tdra] = await Promise.all([
+            fetchUpcoming(lang),
+            fetchTopRatedThisYear(lang),
+            fetchTopIndonesianMovies(lang),
+            fetchMoviesByGenre(28, lang).then(d => d.results),
+            fetchMoviesByGenre(27, lang).then(d => d.results),
+            fetchMoviesByGenre(53, lang).then(d => d.results),
+            fetchMoviesByGenre(35, lang).then(d => d.results),
+            fetchMoviesByGenre(18, lang).then(d => d.results),
+          ]);
+          if (cancelledRef.current) return;
+          setUpcoming(up || []);
+          setTopYear(ty || []);
+          setTopIndo(tind || []);
+          setTopAction(ta || []);
+          setTopHorror(th || []);
+          setTopThriller(tthr || []);
+          setTopComedy(tcom || []);
+          setTopDrama(tdra || []);
+        } catch {
+          // Ignore background fetch error
+        }
+      }, 150);
+    } else {
+      const [t_data, tr, pop, ota] = await Promise.all([
+        fetchTrendingTV('week', lang),
+        fetchTopRatedTV(lang),
+        fetchPopularTV(1, lang),
+        fetchOnTheAirTV(lang)
+      ]);
+      if (cancelledRef.current) return;
+      setTrending(t_data || []); setTopRated(tr || []); setTopYear(pop || []); setNowPlaying(ota || []);
+      setTopHorror([]); setTopAction([]); setTopThriller([]); setTopComedy([]); setTopDrama([]); setUpcoming([]); setTopIndo([]);
+    }
+  };
+
+  useEffect(() => {
+    const cancelledRef = { current: false };
+    loadData(cancelledRef);
+    return () => {
+      cancelledRef.current = true;
     };
-    loadData();
-  }, [getTmdbLocale()]);
+  }, [getTmdbLocale(), mediaType]);
 
   // Stats GSAP
   useEffect(() => {
@@ -96,82 +133,118 @@ export default function Home({ ratings, onRateMovie, watchlist, onToggleWatchlis
 
   const isInWatchlist = (movieId) => watchlist?.some(w => w.movieId === movieId);
 
+  if (trending.length === 0) {
+    return <HomeSkeleton />;
+  }
+
   return (
-    <div style={{ paddingBottom: '4rem' }}>
-      <HeroSection movies={trending} />
+    <PullToRefresh onRefresh={loadData}>
+      <div style={{ paddingBottom: '4rem' }}>
+        
+        <HeroSection movies={trending} />
 
-      {/* Stats */}
-      {user && (
-        <section style={{ marginBottom: '5rem' }}>
-          <SectionTitle title={t('statsTitle')} />
-          <div ref={statsRef} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
-            {statCards.map((s, i) => (
-              <motion.div
-                key={i}
-                whileHover={{ y: -5, boxShadow: `0 10px 30px ${s.color}20` }}
-                whileTap={s.link ? { scale: 0.95 } : {}}
-                onClick={() => s.link && navigate(s.link)}
-                className="glass"
-                style={{
-                  borderRadius: '16px',
-                  padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem',
-                  position: 'relative', overflow: 'hidden',
-                  cursor: s.link ? 'pointer' : 'default'
-                }}
-              >
-                <div style={{ 
-                  background: `linear-gradient(135deg, ${s.color}, ${s.color}dd)`, color: '#fff', 
-                  width: 56, height: 56, borderRadius: '16px',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  flexShrink: 0,
-                  boxShadow: `0 8px 20px ${s.color}55`
-                }}>
-                  {s.icon}
-                </div>
-                <div>
-                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '4px', fontWeight: 500 }}>{s.title}</p>
-                  <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>{s.value}</h3>
-                </div>
-                {/* Decorative glow */}
-                <div style={{
-                  position: 'absolute', top: -30, right: -30, width: 80, height: 80,
-                  backgroundColor: s.color, filter: 'blur(50px)', opacity: 0.15, borderRadius: '50%'
-                }} />
-              </motion.div>
-            ))}
+        {/* Toggle Movies vs TV Shows */}
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2rem', marginTop: '1rem' }}>
+          <div className="glass" style={{ display: 'flex', borderRadius: '30px', padding: '4px' }}>
+            <button 
+              onClick={() => setMediaType('movie')}
+              style={{ padding: '8px 24px', borderRadius: '26px', border: 'none', background: mediaType === 'movie' ? 'var(--primary-color)' : 'transparent', color: mediaType === 'movie' ? '#000' : '#fff', fontWeight: 600, cursor: 'pointer', transition: 'all 0.3s' }}
+            >{t('movies')}</button>
+            <button 
+              onClick={() => setMediaType('tv')}
+              style={{ padding: '8px 24px', borderRadius: '26px', border: 'none', background: mediaType === 'tv' ? 'var(--primary-color)' : 'transparent', color: mediaType === 'tv' ? '#000' : '#fff', fontWeight: 600, cursor: 'pointer', transition: 'all 0.3s' }}
+            >{t('tvShows')}</button>
           </div>
-        </section>
-      )}
+        </div>
 
-      {/* Personal AI Recommendations */}
-      <PersonalRecommendations 
-        ratings={ratings} 
-        onRateMovie={onRateMovie} 
-        watchlist={watchlist} 
-        onToggleWatchlist={onToggleWatchlist} 
-      />
+        {/* Stats */}
+        {user && mediaType === 'movie' && (
+          <section style={{ marginBottom: '5rem' }}>
+            <SectionTitle title={t('statsTitle')} />
+            <div ref={statsRef} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.5rem' }}>
+              {statCards.map((s, i) => (
+                <motion.div
+                  key={i}
+                  whileHover={{ y: -5, boxShadow: `0 10px 30px ${s.color}20` }}
+                  whileTap={s.link ? { scale: 0.95 } : {}}
+                  onClick={() => s.link && navigate(s.link)}
+                  className="glass"
+                  style={{
+                    borderRadius: '16px',
+                    padding: '1.5rem', display: 'flex', alignItems: 'center', gap: '1.25rem',
+                    position: 'relative', overflow: 'hidden',
+                    cursor: s.link ? 'pointer' : 'default'
+                  }}
+                >
+                  <div style={{ 
+                    background: `linear-gradient(135deg, ${s.color}, ${s.color}dd)`, color: '#fff', 
+                    width: 56, height: 56, borderRadius: '16px',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    flexShrink: 0,
+                    boxShadow: `0 8px 20px ${s.color}55`
+                  }}>
+                    {s.icon}
+                  </div>
+                  <div>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '4px', fontWeight: 500 }}>{s.title}</p>
+                    <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>{s.value}</h3>
+                  </div>
+                  {/* Decorative glow */}
+                  <div style={{
+                    position: 'absolute', top: -30, right: -30, width: 80, height: 80,
+                    backgroundColor: s.color, filter: 'blur(50px)', opacity: 0.15, borderRadius: '50%'
+                  }} />
+                </motion.div>
+              ))}
+            </div>
+          </section>
+        )}
 
-      {/* In Theaters & Coming Soon Sections */}
-      <InTheatersSection 
-        movies={nowPlaying} 
-        watchlist={watchlist} 
-        onToggleWatchlist={onToggleWatchlist} 
-      />
-      <ComingSoonSection 
-        movies={upcoming} 
-        watchlist={watchlist} 
-        onToggleWatchlist={onToggleWatchlist} 
-      />
+        {/* Personal AI Recommendations */}
+        {mediaType === 'movie' && (
+          <PersonalRecommendations 
+            ratings={ratings} 
+            onRateMovie={onRateMovie} 
+            watchlist={watchlist} 
+            onToggleWatchlist={onToggleWatchlist} 
+          />
+        )}
 
-      {/* Movie Sections */}
-      <MovieSection title={t('topAllTime')} movies={topRated} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topYear')} movies={topYear} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topAction')} movies={topAction} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topHorror')} movies={topHorror} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topThriller')} movies={topThriller} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topComedy')} movies={topComedy} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-      <MovieSection title={t('topDrama')} movies={topDrama} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
-    </div>
+        {/* In Theaters & Coming Soon Sections */}
+        {mediaType === 'movie' && (
+          <>
+            <InTheatersSection 
+              movies={nowPlaying} 
+              watchlist={watchlist} 
+              onToggleWatchlist={onToggleWatchlist} 
+            />
+            <ComingSoonSection 
+              movies={upcoming} 
+              watchlist={watchlist} 
+              onToggleWatchlist={onToggleWatchlist} 
+            />
+          </>
+        )}
+
+        {/* Movie/TV Sections */}
+        <MovieSection title={mediaType === 'movie' ? t('topAllTime') : t('topRatedTV')} movies={topRated} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+        <MovieSection title={mediaType === 'movie' ? t('topYear') : t('popularTV')} movies={topYear} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+        {mediaType === 'tv' && (
+          <MovieSection title={t('onTheAirTV')} movies={nowPlaying} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+        )}
+
+        {mediaType === 'movie' && (
+          <>
+            <MovieSection title={t('topIndo')} movies={topIndo} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+            <MovieSection title={t('topAction')} movies={topAction} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+            <MovieSection title={t('topHorror')} movies={topHorror} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+            <MovieSection title={t('topThriller')} movies={topThriller} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+            <MovieSection title={t('topComedy')} movies={topComedy} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+            <MovieSection title={t('topDrama')} movies={topDrama} onRateMovie={onRateMovie} ratings={ratings} watchlist={watchlist} onToggleWatchlist={onToggleWatchlist} isInWatchlist={isInWatchlist} />
+          </>
+        )}
+      </div>
+    </PullToRefresh>
   );
 }
 
@@ -276,14 +349,13 @@ function MovieSection({ title, movies, onRateMovie, ratings, watchlist, onToggle
         <div
           ref={rowRef}
           style={{
-            display: 'flex', gap: '1.25rem', overflowX: 'auto',
-            scrollBehavior: 'smooth', paddingBottom: '1.5rem', paddingTop: '1rem',
-            scrollbarWidth: 'none', marginLeft: '-0.5rem', paddingLeft: '0.5rem',
-            marginRight: '-0.5rem', paddingRight: '0.5rem'
+            display: 'flex', gap: isMobile ? '0.85rem' : '1.25rem', overflowX: 'auto',
+            scrollBehavior: 'smooth', paddingBottom: '1.25rem', paddingTop: '0.75rem',
+            scrollbarWidth: 'none'
           }}
         >
-          {movies.slice(0, 20).map((movie) => (
-            <div key={movie.id} style={{ minWidth: '200px', maxWidth: '200px', flexShrink: 0 }}>
+          {movies.slice(0, 12).map((movie) => (
+            <div key={movie.id} style={{ minWidth: isMobile ? '154px' : '200px', maxWidth: isMobile ? '154px' : '200px', flexShrink: 0 }}>
               <MovieCard
                 movie={movie}
                 onRate={onRateMovie}

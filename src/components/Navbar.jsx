@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FiSearch, FiBookmark, FiUser, FiLogIn, FiStar, FiGlobe, FiGrid } from 'react-icons/fi';
+import { FiSearch, FiBookmark, FiUser, FiLogIn, FiStar, FiGlobe, FiGrid, FiSun, FiMoon, FiActivity, FiLayers } from 'react-icons/fi';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 
 const LANGUAGES = [
   { code: 'id', label: 'Indonesia', flag: '🇮🇩' },
@@ -19,6 +20,7 @@ export default function Navbar({ onOpenSearch, user }) {
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef(null);
   const { language, setLanguage, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -52,30 +54,32 @@ export default function Navbar({ onOpenSearch, user }) {
       transition={{ duration: 0.5, ease: "easeOut" }}
       style={{
         position: 'sticky', top: 0, zIndex: 50,
-        backgroundColor: scrolled ? 'var(--glass-bg)' : 'transparent',
-        backdropFilter: scrolled ? 'blur(16px)' : 'none',
-        WebkitBackdropFilter: scrolled ? 'blur(16px)' : 'none',
-        borderBottom: scrolled ? '1px solid var(--glass-border)' : '1px solid transparent',
+        backgroundColor: 'var(--glass-bg)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
+        borderBottom: '1px solid var(--glass-border)',
         transition: 'all 0.3s ease'
       }}
     >
       <div style={{
-        maxWidth: '1400px', margin: '0 auto', padding: isMobile ? '0 1rem' : '0 2rem',
-        height: scrolled ? '64px' : '80px', 
+        maxWidth: '1400px', margin: '0 auto', padding: isMobile ? '0 0.75rem' : '0 2rem',
+        height: scrolled ? '60px' : (isMobile ? '64px' : '80px'), 
         transition: 'height 0.3s ease',
-        display: 'flex', alignItems: 'center', gap: isMobile ? '0.5rem' : '2rem'
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        gap: isMobile ? '0.4rem' : '2rem',
+        width: '100%'
       }}>
         <Link to="/" style={{ textDecoration: 'none', flexShrink: 0 }}>
           <motion.div
             whileHover={{ scale: 1.05, textShadow: "0px 0px 8px rgba(245,197,24,0.8)" }}
             style={{
               color: 'var(--primary-color)',
-              fontWeight: 900, fontSize: '1.5rem',
+              fontWeight: 900, fontSize: isMobile ? '1.35rem' : '1.5rem',
               letterSpacing: '-0.5px',
               fontFamily: '"Times New Roman", Times, serif'
             }}
           >
-            IRating<span style={{color: '#fff'}}>.</span>
+            IRating<span style={{color: 'var(--text-primary)'}}>.</span>
           </motion.div>
         </Link>
 
@@ -83,23 +87,45 @@ export default function Navbar({ onOpenSearch, user }) {
           whileHover={{ scale: 1.02 }}
           onClick={onOpenSearch}
           style={{
-            flex: 1, maxWidth: '500px',
+            flex: 1, minWidth: 0, maxWidth: isMobile ? '160px' : '500px',
             display: 'flex', alignItems: 'center',
-            justifyContent: isMobile ? 'center' : 'flex-start',
-            backgroundColor: 'rgba(255,255,255,0.05)',
-            border: '1px solid rgba(255,255,255,0.1)',
+            justifyContent: 'flex-start',
+            backgroundColor: 'rgba(255,255,255,0.06)',
+            border: '1px solid var(--border-color)',
             borderRadius: '12px',
-            padding: isMobile ? '0 8px' : '0 16px', cursor: 'pointer', height: '44px',
+            padding: isMobile ? '0 10px' : '0 16px', cursor: 'pointer', height: isMobile ? '38px' : '44px',
             transition: 'background 0.3s'
           }}
           onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.1)'}
-          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.05)'}
+          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.06)'}
         >
-          <FiSearch size={18} color="#a1a1aa" />
-          {!isMobile && <span style={{ marginLeft: '12px', color: '#a1a1aa', fontSize: '0.95rem' }}>{t('search')}</span>}
+          <FiSearch size={17} color="#a1a1aa" style={{ flexShrink: 0 }} />
+          <span style={{
+            marginLeft: isMobile ? '8px' : '12px',
+            color: '#a1a1aa',
+            fontSize: isMobile ? '0.84rem' : '0.95rem',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'
+          }}>
+            {t('search')}
+          </span>
         </motion.div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.25rem' : '0.5rem', flexShrink: 0 }}>
+          {/* Theme Toggle */}
+          <motion.button
+            whileHover={{ y: -2, backgroundColor: 'rgba(255,255,255,0.1)' }}
+            whileTap={{ scale: 0.95 }}
+            onClick={toggleTheme}
+            style={{
+              background: 'transparent', border: 'none',
+              color: 'var(--text-primary)', cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              padding: '8px', borderRadius: '8px', transition: 'all 0.2s'
+            }}
+          >
+            {theme === 'dark' ? <FiSun size={20} /> : <FiMoon size={20} />}
+          </motion.button>
+
           {/* Language Dropdown */}
           <div ref={langRef} style={{ position: 'relative' }}>
             <motion.button
@@ -164,17 +190,30 @@ export default function Navbar({ onOpenSearch, user }) {
           </div>
 
           <NavBtn icon={<FiGrid size={20} />} label={t('explore') || 'Explore'} onClick={() => navigate('/explore')} isMobile={isMobile} />
-          <NavBtn icon={<FiBookmark size={20} />} label={t('watchlist')} onClick={() => navigate('/watchlist')} isMobile={isMobile} />
-          <NavBtn icon={<FiStar size={20} />} label={t('ratings')} onClick={() => navigate('/ratings')} isMobile={isMobile} />
-          {user ? (
-            <NavBtn
-              icon={<img src={user.photoURL} alt="" style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid var(--primary-color)' }} />}
-              label={user.displayName?.split(' ')[0]}
-              onClick={() => navigate('/profile')}
-              isMobile={isMobile}
-            />
-          ) : (
-            <NavBtn icon={<FiLogIn size={20} />} label={t('login')} onClick={() => navigate('/login')} isMobile={isMobile} />
+          {!isMobile && (
+            <>
+              <NavBtn icon={<FiLayers size={20} />} label="Discovery" onClick={() => navigate('/discovery')} isMobile={false} />
+              <NavBtn icon={<FiActivity size={20} />} label={t('feed') || 'Aktivitas'} onClick={() => navigate('/feed')} isMobile={false} />
+              <NavBtn icon={<FiBookmark size={20} />} label={t('watchlist')} onClick={() => navigate('/watchlist')} isMobile={false} />
+              <NavBtn icon={<FiStar size={20} />} label={t('ratings')} onClick={() => navigate('/ratings')} isMobile={false} />
+              {user ? (
+                <NavBtn
+                  icon={
+                    <img 
+                      src={user.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || 'User')}&background=F5C518&color=000`} 
+                      alt="" 
+                      style={{ width: 28, height: 28, borderRadius: '50%', border: '2px solid var(--primary-color)', objectFit: 'cover' }} 
+                      onError={(e) => { e.target.onerror = null; e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || 'User')}&background=F5C518&color=000`; }} 
+                    />
+                  }
+                  label={user.displayName?.split(' ')[0] || 'User'}
+                  onClick={() => navigate('/profile')}
+                  isMobile={false}
+                />
+              ) : (
+                <NavBtn icon={<FiLogIn size={20} />} label={t('login')} onClick={() => navigate('/login')} isMobile={false} />
+              )}
+            </>
           )}
         </div>
       </div>

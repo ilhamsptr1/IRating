@@ -8,9 +8,13 @@ import { useLanguage } from '../context/LanguageContext';
 export default function MovieCard({ movie, onRate, rating, inWatchlist, onToggleWatchlist }) {
   const navigate = useNavigate();
   const [isHovered, setIsHovered] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const { t } = useLanguage();
   const isRated = rating !== undefined;
   const posterPath = movie.poster_path || movie.posterPath;
+  const displayTitle = movie.title || movie.name;
+  const isTv = movie.media_type === 'tv' || (!movie.title && movie.name);
+  const routePath = `${isTv ? '/tv/' : '/movie/'}${movie.id || movie.movieId}`;
 
   return (
     <motion.div
@@ -33,16 +37,26 @@ export default function MovieCard({ movie, onRate, rating, inWatchlist, onToggle
     >
       {/* Poster */}
       <div
-        onClick={() => navigate(`/movie/${movie.id || movie.movieId}`)}
+        onClick={() => navigate(routePath)}
         style={{ position: 'relative', paddingTop: '150%', backgroundColor: '#111', overflow: 'hidden' }}
       >
+        {/* Skeleton Loading */}
+        {!imageLoaded && (
+          <div className="loading-shimmer" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 1 }} />
+        )}
+
         <motion.img
           animate={{ scale: isHovered ? 1.05 : 1 }}
           transition={{ duration: 0.4 }}
-          src={getImageUrl(posterPath)}
-          alt={movie.title}
-          style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+          src={getImageUrl(posterPath, 'w342')}
+          alt={displayTitle}
+          style={{ 
+            position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover',
+            opacity: imageLoaded ? 1 : 0, transition: 'opacity 0.3s ease-in-out'
+          }}
           loading="lazy"
+          decoding="async"
+          onLoad={() => setImageLoaded(true)}
         />
 
         {/* Hover Overlay with Glassmorphism */}
@@ -93,24 +107,24 @@ export default function MovieCard({ movie, onRate, rating, inWatchlist, onToggle
       {/* Info */}
       <div style={{ padding: '16px', flex: 1, display: 'flex', flexDirection: 'column' }}>
         <h3
-          onClick={() => navigate(`/movie/${movie.id || movie.movieId}`)}
+          onClick={() => navigate(routePath)}
           style={{
-            fontSize: '1rem', marginBottom: '8px', fontWeight: 600,
-            color: '#fff', display: '-webkit-box',
+            fontSize: '0.96rem', marginBottom: '8px', fontWeight: 600,
+            color: 'var(--text-primary)', display: '-webkit-box',
             WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden',
             cursor: 'pointer', transition: 'color 0.2s'
           }}
           onMouseEnter={(e) => e.currentTarget.style.color = 'var(--primary-color)'}
-          onMouseLeave={(e) => e.currentTarget.style.color = '#fff'}
+          onMouseLeave={(e) => e.currentTarget.style.color = 'var(--text-primary)'}
         >
-          {movie.title}
+          {displayTitle}
         </h3>
 
         {/* Rating row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px', fontSize: '0.9rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
             <FiStar fill="var(--primary-color)" color="var(--primary-color)" size={14} />
-            <span style={{ fontWeight: 600, color: '#fff' }}>
+            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
               {movie.vote_average ? movie.vote_average.toFixed(1) : '-'}
             </span>
           </div>

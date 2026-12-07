@@ -1,169 +1,134 @@
-import { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { FiStar, FiPlay, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { useRef } from 'react';
+import { motion } from 'framer-motion';
+import { FiStar, FiPlay } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
-import { getBackdropUrl } from '../services/tmdb';
-import { gsap } from 'gsap';
+import { getBackdropUrl, getImageUrl } from '../services/tmdb';
+import { Swiper, SwiperSlide } from 'swiper/react';
+import { EffectCoverflow, Autoplay, Pagination } from 'swiper/modules';
+import 'swiper/css';
+import 'swiper/css/effect-coverflow';
+import 'swiper/css/pagination';
+import './HeroSwiper.css';
 
 export default function HeroSection({ movies }) {
-  const [current, setCurrent] = useState(0);
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   const navigate = useNavigate();
-  const intervalRef = useRef(null);
-  const textRef = useRef(null);
-
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth <= 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  useEffect(() => {
-    if (!movies || movies.length === 0) return;
-    intervalRef.current = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % Math.min(movies.length, 5));
-    }, 6000);
-    return () => clearInterval(intervalRef.current);
-  }, [movies]);
-
-  useEffect(() => {
-    if (textRef.current) {
-      gsap.fromTo(textRef.current.children, 
-        { y: 30, opacity: 0 }, 
-        { y: 0, opacity: 1, duration: 0.8, stagger: 0.1, ease: 'power3.out', overwrite: true }
-      );
-    }
-  }, [current]);
+  const swiperRef = useRef(null);
 
   if (!movies || movies.length === 0) return null;
 
-  const movie = movies[current];
-  const maxSlides = Math.min(movies.length, 5);
-
-  const goTo = (idx) => {
-    setCurrent(idx);
-    clearInterval(intervalRef.current);
-    intervalRef.current = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % maxSlides);
-    }, 6000);
-  };
+  const heroMovies = movies.slice(0, 8);
+  const displayTitle = (m) => m.title || m.name;
+  const isTv = (m) => m.media_type === 'tv' || (!m.title && m.name);
+  const getRoute = (m) => `${isTv(m) ? '/tv/' : '/movie/'}${m.id}`;
 
   return (
-    <div style={{
-      position: 'relative', width: '100vw', height: '80vh', minHeight: '600px',
-      marginLeft: 'calc(-50vw + 50%)', marginRight: 'calc(-50vw + 50%)',
-      marginTop: '-80px', marginBottom: '4rem', overflow: 'hidden'
+    <div className="hero-wrapper" style={{
+      position: 'relative', width: '100%',
+      marginBottom: '2.25rem', paddingTop: '2.25rem', paddingBottom: '2rem',
+      borderRadius: '20px',
+      overflow: 'hidden',
+      background: 'linear-gradient(180deg, rgba(5,5,5,0.25) 0%, rgba(5,5,5,0.95) 100%)'
     }}>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={movie.id}
-          initial={{ opacity: 0, scale: 1.05 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 1.2, ease: "easeInOut" }}
-          style={{
-            position: 'absolute', inset: 0,
-            backgroundImage: `url(${getBackdropUrl(movie.backdrop_path)})`,
-            backgroundSize: 'cover', backgroundPosition: 'center 20%'
+      {/* Background blur from active slide */}
+      {heroMovies[0] && (
+        <div style={{
+          position: 'absolute', inset: 0, zIndex: 0,
+          backgroundImage: `url(${getBackdropUrl(heroMovies[0].backdrop_path, 'w300')})`,
+          backgroundSize: 'cover', backgroundPosition: 'center',
+          filter: 'blur(40px) brightness(0.32)', transform: 'scale(1.15)'
+        }} />
+      )}
+
+      <div style={{ position: 'relative', zIndex: 1 }}>
+        <Swiper
+          ref={swiperRef}
+          modules={[EffectCoverflow, Autoplay, Pagination]}
+          effect="coverflow"
+          grabCursor={true}
+          centeredSlides={true}
+          slidesPerView={'auto'}
+          loop={true}
+          speed={800}
+          autoplay={{ delay: 4000, disableOnInteraction: false, pauseOnMouseEnter: true }}
+          coverflowEffect={{
+            rotate: 0,
+            stretch: -10,
+            depth: 250,
+            modifier: 1.5,
+            slideShadows: false,
+            scale: 0.85
           }}
-        />
-      </AnimatePresence>
-
-      {/* Advanced Gradients */}
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: 'linear-gradient(90deg, rgba(5,5,5,0.95) 0%, rgba(5,5,5,0.6) 40%, transparent 100%)'
-      }} />
-      <div style={{
-        position: 'absolute', inset: 0,
-        background: 'linear-gradient(0deg, rgba(5,5,5,1) 0%, transparent 30%)'
-      }} />
-
-      {/* Content */}
-      <div style={{ 
-        position: 'absolute', bottom: '15%', left: '0', right: '0', zIndex: 2,
-        maxWidth: '1400px', margin: '0 auto', padding: '0 2rem'
-      }}>
-        <div ref={textRef} style={{ maxWidth: '700px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1rem' }}>
-            <span style={{ 
-              background: 'rgba(245, 197, 24, 0.2)', color: 'var(--primary-color)',
-              padding: '4px 12px', borderRadius: '20px', fontWeight: 600, fontSize: '0.85rem',
-              border: '1px solid rgba(245, 197, 24, 0.3)'
-            }}>
-              Trending #{current + 1}
-            </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <FiStar fill="var(--primary-color)" color="var(--primary-color)" size={18} />
-              <span style={{ fontWeight: 700, fontSize: '1.1rem' }}>{movie.vote_average?.toFixed(1)}</span>
-            </div>
-            <span style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>• {movie.release_date?.substring(0, 4)}</span>
-          </div>
-          
-          <h1 style={{ 
-            fontSize: isMobile ? 'clamp(2rem, 8vw, 5rem)' : 'clamp(3rem, 5vw, 5rem)', 
-            fontWeight: 800, 
-            marginBottom: '1rem', lineHeight: 1.1, letterSpacing: '-1px',
-            textShadow: '0 4px 20px rgba(0,0,0,0.5)'
-          }}>
-            {movie.title}
-          </h1>
-          
-          <p style={{ 
-            color: '#d4d4d8', fontSize: isMobile ? '0.95rem' : '1.1rem', lineHeight: 1.6, 
-            marginBottom: '2rem', display: '-webkit-box', 
-            WebkitLineClamp: isMobile ? 2 : 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-            textShadow: '0 2px 10px rgba(0,0,0,0.8)'
-          }}>
-            {movie.overview}
-          </p>
-          
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => navigate(`/movie/${movie.id}`)}
-              className="btn btn-primary"
-              style={{ padding: '14px 32px', fontSize: '1.1rem' }}
-            >
-              <FiPlay size={20} fill="#000" /> Lihat Detail
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Custom Nav & Indicators */}
-        <div style={{ 
-          display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'center' : 'space-between',
-          marginTop: isMobile ? '2rem' : '4rem', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: isMobile ? '1rem' : '2rem'
-        }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            {Array.from({ length: maxSlides }).map((_, i) => (
-              <div
-                key={i}
-                onClick={() => goTo(i)}
+          pagination={{ clickable: true }}
+          style={{ paddingBottom: '50px' }}
+        >
+          {heroMovies.map((movie, idx) => (
+            <SwiperSlide key={movie.id} style={{ width: 'min(290px, 68vw)' }}>
+              <motion.div
+                className="hero-poster"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => navigate(getRoute(movie))}
                 style={{
-                  width: i === current ? '40px' : '12px',
-                  height: '4px',
-                  borderRadius: '2px',
-                  backgroundColor: i === current ? 'var(--primary-color)' : 'rgba(255,255,255,0.2)',
-                  cursor: 'pointer',
-                  transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)'
+                  position: 'relative', borderRadius: '20px', overflow: 'hidden',
+                  cursor: 'pointer', border: '1px solid rgba(255,255,255,0.1)'
                 }}
-              />
-            ))}
-          </div>
-          
-          {!isMobile && (
-            <div style={{ display: 'flex', gap: '1rem' }}>
-              <button onClick={() => goTo((current - 1 + maxSlides) % maxSlides)} className="glass" style={{ width: 48, height: 48, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }} onMouseEnter={(e) => e.currentTarget.style.background='rgba(255,255,255,0.1)'} onMouseLeave={(e) => e.currentTarget.style.background='var(--glass-bg)'}>
-                <FiChevronLeft size={24} />
-              </button>
-              <button onClick={() => goTo((current + 1) % maxSlides)} className="glass" style={{ width: 48, height: 48, borderRadius: '50%', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.3s' }} onMouseEnter={(e) => e.currentTarget.style.background='rgba(255,255,255,0.1)'} onMouseLeave={(e) => e.currentTarget.style.background='var(--glass-bg)'}>
-                <FiChevronRight size={24} />
-              </button>
-            </div>
-          )}
-        </div>
+              >
+                <img
+                  src={getImageUrl(movie.poster_path, 'w342')}
+                  alt={displayTitle(movie)}
+                  loading={idx < 3 ? 'eager' : 'lazy'}
+                  decoding="async"
+                  style={{ width: '100%', display: 'block', aspectRatio: '2/3', objectFit: 'cover' }}
+                />
+                {/* Bottom gradient overlay */}
+                <div style={{
+                  position: 'absolute', bottom: 0, left: 0, right: 0,
+                  background: 'linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 40%, transparent 100%)',
+                  padding: '3rem 1.25rem 1.25rem', display: 'flex', flexDirection: 'column', gap: '6px'
+                }}>
+                  <h3 style={{
+                    margin: 0, fontSize: '1.3rem', fontWeight: 800, color: '#fff',
+                    textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+                    display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden'
+                  }}>
+                    {displayTitle(movie)}
+                  </h3>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <FiStar fill="var(--primary-color)" color="var(--primary-color)" size={14} />
+                      <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff' }}>
+                        {movie.vote_average?.toFixed(1)}
+                      </span>
+                    </div>
+                    <span style={{ color: 'rgba(255,255,255,0.6)', fontSize: '0.85rem' }}>
+                      {(movie.release_date || movie.first_air_date || '').substring(0, 4)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Hover play icon */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  whileHover={{ opacity: 1 }}
+                  style={{
+                    position: 'absolute', inset: 0, display: 'flex',
+                    alignItems: 'center', justifyContent: 'center',
+                    background: 'rgba(0,0,0,0.3)', backdropFilter: 'blur(2px)'
+                  }}
+                >
+                  <div style={{
+                    width: 56, height: 56, borderRadius: '50%',
+                    background: 'var(--primary-color)', display: 'flex',
+                    alignItems: 'center', justifyContent: 'center',
+                    boxShadow: '0 4px 20px rgba(245,197,24,0.5)'
+                  }}>
+                    <FiPlay size={24} fill="#000" color="#000" style={{ marginLeft: 3 }} />
+                  </div>
+                </motion.div>
+              </motion.div>
+            </SwiperSlide>
+          ))}
+        </Swiper>
       </div>
     </div>
   );

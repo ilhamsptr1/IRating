@@ -26,11 +26,11 @@ export default function InTheatersSection({ movies, watchlist, onToggleWatchlist
           <p style={{ margin: '4px 0 0', color: '#999', fontSize: '1rem' }}>Showtimes near you</p>
         </div>
         
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollLeft} style={navBtnStyle}>
+        <div className="carousel-nav-btns" style={{ display: 'flex', gap: '0.5rem' }}>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollLeft} style={navBtnStyle} aria-label="Scroll left">
             <FiChevronLeft size={24} />
           </motion.button>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollRight} style={navBtnStyle}>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollRight} style={navBtnStyle} aria-label="Scroll right">
             <FiChevronRight size={24} />
           </motion.button>
         </div>
@@ -42,22 +42,24 @@ export default function InTheatersSection({ movies, watchlist, onToggleWatchlist
           style={{
             display: 'flex', gap: '1rem', overflowX: 'auto',
             scrollBehavior: 'smooth', paddingBottom: '1rem',
-            scrollbarWidth: 'none', marginLeft: '-0.5rem', paddingLeft: '0.5rem',
-            marginRight: '-0.5rem', paddingRight: '0.5rem'
+            scrollbarWidth: 'none', marginLeft: '-0.25rem', paddingLeft: '0.25rem',
+            marginRight: '-0.25rem', paddingRight: '0.25rem'
           }}
         >
-          {movies.slice(0, 15).map((movie) => (
-            <div key={movie.id} style={{ 
-              minWidth: '200px', maxWidth: '200px', flexShrink: 0, 
-              backgroundColor: '#1a1a1a', borderRadius: '8px', overflow: 'hidden',
-              boxShadow: '0 4px 10px rgba(0,0,0,0.5)', display: 'flex', flexDirection: 'column'
+          {movies.slice(0, 12).map((movie) => (
+            <div key={movie.id} className="theater-card" style={{ 
+              minWidth: '170px', maxWidth: '200px', flexShrink: 0, 
+              backgroundColor: 'var(--surface-color)', border: '1px solid var(--border-color)', borderRadius: '10px', overflow: 'hidden',
+              boxShadow: '0 4px 10px rgba(0,0,0,0.35)', display: 'flex', flexDirection: 'column'
             }}>
               {/* Poster */}
               <div style={{ position: 'relative', cursor: 'pointer' }} onClick={() => navigate(`/movie/${movie.id}`)}>
                 <img 
-                  src={getImageUrl(movie.poster_path, 'w500')} 
+                  src={getImageUrl(movie.poster_path, 'w342')} 
                   alt={movie.title} 
-                  style={{ width: '100%', height: '300px', objectFit: 'cover', display: 'block' }} 
+                  loading="lazy"
+                  decoding="async"
+                  style={{ width: '100%', aspectRatio: '2/3', objectFit: 'cover', display: 'block' }} 
                 />
                 
                 {/* Watchlist Ribbon */}
@@ -99,6 +101,7 @@ export default function InTheatersSection({ movies, watchlist, onToggleWatchlist
                 <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <motion.button
                     whileHover={{ backgroundColor: '#2a3a4a' }}
+                    onClick={() => navigate(`/movie/${movie.id}`)}
                     style={{
                       width: '100%', backgroundColor: '#222', border: 'none', borderRadius: '20px',
                       padding: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center',

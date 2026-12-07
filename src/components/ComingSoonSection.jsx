@@ -32,11 +32,11 @@ export default function ComingSoonSection({ movies, watchlist, onToggleWatchlist
           <p style={{ margin: '4px 0 0', color: '#999', fontSize: '1rem' }}>Trailers for upcoming releases</p>
         </div>
         
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollLeft} style={navBtnStyle}>
+        <div className="carousel-nav-btns" style={{ display: 'flex', gap: '0.5rem' }}>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollLeft} style={navBtnStyle} aria-label="Scroll left">
             <FiChevronLeft size={24} />
           </motion.button>
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollRight} style={navBtnStyle}>
+          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} onClick={scrollRight} style={navBtnStyle} aria-label="Scroll right">
             <FiChevronRight size={24} />
           </motion.button>
         </div>
@@ -48,26 +48,28 @@ export default function ComingSoonSection({ movies, watchlist, onToggleWatchlist
           style={{
             display: 'flex', gap: '1rem', overflowX: 'auto',
             scrollBehavior: 'smooth', paddingBottom: '1rem',
-            scrollbarWidth: 'none', marginLeft: '-0.5rem', paddingLeft: '0.5rem',
-            marginRight: '-0.5rem', paddingRight: '0.5rem'
+            scrollbarWidth: 'none', marginLeft: '-0.25rem', paddingLeft: '0.25rem',
+            marginRight: '-0.25rem', paddingRight: '0.25rem'
           }}
         >
-          {movies.slice(0, 15).map((movie) => (
+          {movies.slice(0, 10).map((movie) => (
             <div key={movie.id} style={{ 
-              minWidth: '400px', maxWidth: '400px', flexShrink: 0, 
+              minWidth: 'min(340px, 82vw)', maxWidth: 'min(380px, 82vw)', flexShrink: 0, 
               display: 'flex', flexDirection: 'column'
             }}>
               {/* Backdrop with Play Button */}
               <div 
                 style={{ 
-                  position: 'relative', cursor: 'pointer', borderRadius: '8px', 
+                  position: 'relative', cursor: 'pointer', borderRadius: '10px', 
                   overflow: 'hidden', aspectRatio: '16/9', backgroundColor: '#222' 
                 }} 
                 onClick={() => navigate(`/movie/${movie.id}`)}
               >
                 <img 
-                  src={getBackdropUrl(movie.backdrop_path, 'w780')} 
+                  src={getBackdropUrl(movie.backdrop_path, 'w500')} 
                   alt={movie.title} 
+                  loading="lazy"
+                  decoding="async"
                   style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
                 />
                 
